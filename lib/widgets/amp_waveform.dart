@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A row of vertical bars driven by recent microphone amplitude levels
 /// (0..1 each). Shared by every recording panel in the app so they all look

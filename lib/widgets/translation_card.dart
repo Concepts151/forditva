@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:forditva/document/document_translation_page.dart'
     show LandscapeZoomModal;
 import 'package:forditva/models/language_enum.dart';

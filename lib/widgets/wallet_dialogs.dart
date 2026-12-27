@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -13,9 +13,33 @@ Widget condensedDialog(BuildContext context, Widget child) {
   final theme = Theme.of(context);
   return Theme(
     data: theme.copyWith(
-      textTheme: GoogleFonts.robotoCondensedTextTheme(theme.textTheme),
+      textTheme: _condensed(theme.textTheme),
     ),
     child: child,
+  );
+}
+
+// GoogleFonts.robotoCondensedTextTheme of google_fonts 6 still takes the old
+// flutter/material.dart TextTheme, so each style is set here.
+TextTheme _condensed(TextTheme t) {
+  TextStyle font(TextStyle? style) =>
+      GoogleFonts.robotoCondensed(textStyle: style);
+  return TextTheme(
+    displayLarge: font(t.displayLarge),
+    displayMedium: font(t.displayMedium),
+    displaySmall: font(t.displaySmall),
+    headlineLarge: font(t.headlineLarge),
+    headlineMedium: font(t.headlineMedium),
+    headlineSmall: font(t.headlineSmall),
+    titleLarge: font(t.titleLarge),
+    titleMedium: font(t.titleMedium),
+    titleSmall: font(t.titleSmall),
+    bodyLarge: font(t.bodyLarge),
+    bodyMedium: font(t.bodyMedium),
+    bodySmall: font(t.bodySmall),
+    labelLarge: font(t.labelLarge),
+    labelMedium: font(t.labelMedium),
+    labelSmall: font(t.labelSmall),
   );
 }
 

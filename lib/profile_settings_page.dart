@@ -5,7 +5,7 @@
 // AppLocalizations, so it switches with the app language and Markus can edit
 // every string in one place.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 

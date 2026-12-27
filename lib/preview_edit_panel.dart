@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Standalone visual preview of the edit-text panel control bar, for design
 /// review only. Renders the same layout as edit_recording_modal.dart but with

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Splash visuals only. Navigation away from it lives in
 /// SplashScreenRedirect (main.dart); a second timer here used to push the

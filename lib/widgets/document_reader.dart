@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-screen, upright view of a File page result. The landscape zoom
 /// view suits one sentence shown to someone across the table, but it put a
