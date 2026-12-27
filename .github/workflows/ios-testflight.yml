@@ -382,12 +382,14 @@ jobs:
           set -euo pipefail
           flutter build ios --simulator --debug
           UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, re, sys
           devices = json.load(sys.stdin)["devices"]
           for runtime in sorted(devices, reverse=True):
               if "iOS-27" in runtime:
                   for d in devices[runtime]:
-                      if d["name"].startswith("iPhone"):
+                      # Not the foldable: with two displays the screenshot fails.
+                      if re.fullmatch(r"iPhone \d+( Pro| Pro Max)?", d["name"]):
+                          print(d["name"], file=sys.stderr)
                           print(d["udid"]); sys.exit()
           sys.exit("No iOS 27 iPhone simulator found")')
           xcrun simctl boot "$UDID"
@@ -397,11 +399,12 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl launch "$UDID" "$ID"
           sleep 45
-          xcrun simctl io "$UDID" screenshot ios27-start.png
           if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$ID"; then
             echo "ERROR: the app is no longer running."
             exit 1
           fi
+          echo "The app is running."
+          xcrun simctl io "$UDID" screenshot ios27-start.png
 
       - name: Upload screenshot
         if: ${{ !cancelled() && !inputs.upload }}
