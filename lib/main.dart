@@ -167,6 +167,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             progressIndicatorTheme: const ProgressIndicatorThemeData(
               color: navGreen,
             ),
+            // material_ui dims less behind dialogs and sheets (32 %); keep the
+            // look the app had with Flutter's own Material (54 %).
+            dialogTheme: const DialogThemeData(barrierColor: Colors.black54),
+            bottomSheetTheme: const BottomSheetThemeData(
+              modalBarrierColor: Colors.black54,
+            ),
             textSelectionTheme: const TextSelectionThemeData(
               cursorColor: navGreen,
               // navGreen at one third, for selected text.
