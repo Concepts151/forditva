@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 60
 
     env:
-      FLUTTER_VERSION: '3.41.1'
+      FLUTTER_VERSION: '3.50.4'
       DOTENV: ${{ secrets.DOTENV }}
       FORDITVA_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
       FORDITVA_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}

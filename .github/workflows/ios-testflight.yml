@@ -1,12 +1,15 @@
 name: iOS TestFlight
 
-# Manual only until Markus provides the App Store Connect API key and the
-# iOS Firebase app exists (2026-10-22); without the APP_STORE_CONNECT_*
-# secrets every push to main would fail. To run on push again, add back:
-#   push: { branches: [main], paths: ['lib/**', 'ios/**', 'pubspec.yaml',
-#           'pubspec.lock', '.github/workflows/ios-testflight.yml'] }
+# Manual only. Without "upload" the run never touches the Apple account: it
+# builds unsigned and starts the app on an iOS 27 simulator. With "upload" it
+# creates a certificate, signs and sends the build to TestFlight.
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Sign and upload to TestFlight (off: only build and start it on a simulator)'
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-testflight-${{ github.ref }}
@@ -14,11 +17,12 @@ concurrency:
 
 jobs:
   build-and-upload:
-    runs-on: macos-26
+    # Apple requires the iOS 27 SDK for uploads from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 120
 
     env:
-      FLUTTER_VERSION: '3.41.1'
+      FLUTTER_VERSION: '3.50.4'
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
@@ -30,6 +34,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Show Xcode and SDK version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -39,6 +48,7 @@ jobs:
           cache-key: flutter-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock') }}
 
       - name: Validate required secrets
+        if: inputs.upload
         shell: bash
         run: |
           set -euo pipefail
@@ -50,6 +60,7 @@ jobs:
           done
 
       - name: Provision signing certificate and profile
+        if: inputs.upload
         shell: python3 {0}
         env:
           RUNNER_TEMP: ${{ runner.temp }}
@@ -275,6 +286,7 @@ jobs:
         run: pod install --repo-update
 
       - name: Write ExportOptions.plist and configure signing
+        if: inputs.upload
         shell: bash
         run: |
           set -euo pipefail
@@ -313,12 +325,30 @@ jobs:
           XCEOF
 
       - name: Build iOS IPA
+        if: inputs.upload
         shell: bash
         run: |
           set -euo pipefail
           flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
 
+      - name: Build without signing
+        if: ${{ !inputs.upload }}
+        run: flutter build ios --release --no-codesign
+
+      - name: Check the iOS SDK of the built app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=$(find build/ios -name Runner.app -path '*iphoneos*' -o -name Runner.app -path '*.xcarchive*' | head -n 1)
+          SDK=$(plutil -extract DTSDKName raw "$APP/Info.plist")
+          echo "Built with $SDK"
+          case "$SDK" in
+            iphoneos27*) ;;
+            *) echo "ERROR: App Store Connect needs the iOS 27 SDK."; exit 1 ;;
+          esac
+
       - name: Upload IPA to TestFlight
+        if: inputs.upload
         shell: bash
         run: |
           set -euo pipefail
@@ -343,8 +373,46 @@ jobs:
             -apiIssuer "${APP_STORE_CONNECT_ISSUER_ID}" \
             -v informational
 
+      # An app without UIScene builds fine with the iOS 27 SDK but does not
+      # start, so the build alone proves nothing.
+      - name: Start the app on an iOS 27 simulator
+        if: ${{ !inputs.upload }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build ios --simulator --debug
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              if "iOS-27" in runtime:
+                  for d in devices[runtime]:
+                      if d["name"].startswith("iPhone"):
+                          print(d["udid"]); sys.exit()
+          sys.exit("No iOS 27 iPhone simulator found")')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=build/ios/iphonesimulator/Runner.app
+          ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" "$ID"
+          sleep 45
+          xcrun simctl io "$UDID" screenshot ios27-start.png
+          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$ID"; then
+            echo "ERROR: the app is no longer running."
+            exit 1
+          fi
+
+      - name: Upload screenshot
+        if: ${{ !cancelled() && !inputs.upload }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios27-start
+          path: ios27-start.png
+          if-no-files-found: warn
+
       - name: Upload artifacts
-        if: always()
+        if: ${{ !cancelled() && inputs.upload }}
         uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
