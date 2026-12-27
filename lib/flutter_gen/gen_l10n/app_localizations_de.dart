@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -323,8 +324,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Das Dokument enthält $count einzelne Seiten. Welche davon sollen wir importieren? Wähle mit einem Klick in die Ecke aus.',
-      one:
-          'Das Dokument enthält 1 Seite. Sollen wir sie importieren? Wähle sie mit einem Klick in die Ecke aus.',
+      one: 'Das Dokument enthält 1 Seite. Sollen wir sie importieren? Wähle sie mit einem Klick in die Ecke aus.',
     );
     return '$_temp0';
   }

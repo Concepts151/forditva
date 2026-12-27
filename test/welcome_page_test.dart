@@ -18,7 +18,7 @@ void main() {
       ValueListenableBuilder<Locale>(
         valueListenable: locale,
         builder:
-            (_, l, __) => MaterialApp(
+            (_, l, _) => MaterialApp(
               locale: l,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,

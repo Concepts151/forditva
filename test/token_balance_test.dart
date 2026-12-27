@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forditva/services/forditva_token_client.dart';
@@ -57,6 +58,19 @@ void main() {
     await balance.load();
     return balance;
   }
+
+  test('a storage error at app start does not stop the app', () async {
+    SharedPreferences.setMockInitialValues({});
+    final balance = TokenBalance.forTest(
+      ForditvaTokenClient(
+        baseUrl: tokenServerUrl,
+        httpClient: MockClient((_) async => fail('no network call expected')),
+        secureStorage: _BrokenStorage(),
+      ),
+    );
+    await balance.load();
+    expect(balance.state.value, WalletState.none);
+  });
 
   test('fractional spends reach the server only as whole WIU', () async {
     final sent = <int>[];
@@ -201,4 +215,18 @@ void main() {
       isTrue,
     );
   });
+}
+
+/// Fails like Android's keystore can after an update.
+class _BrokenStorage extends Fake implements FlutterSecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) => throw PlatformException(code: 'INIT_FAILED');
 }

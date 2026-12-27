@@ -165,41 +165,34 @@ class $TranslationsTable extends Translations
   Translation map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return Translation(
-      id:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}id'],
-          )!,
-      input:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}input'],
-          )!,
-      output:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}output'],
-          )!,
-      fromLang:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}from_lang'],
-          )!,
-      toLang:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}to_lang'],
-          )!,
-      timestamp:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.dateTime,
-            data['${effectivePrefix}timestamp'],
-          )!,
-      isFavorite:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_favorite'],
-          )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      input: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}input'],
+      )!,
+      output: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}output'],
+      )!,
+      fromLang: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}from_lang'],
+      )!,
+      toLang: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_lang'],
+      )!,
+      timestamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}timestamp'],
+      )!,
+      isFavorite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_favorite'],
+      )!,
     );
   }
 
@@ -305,8 +298,9 @@ class Translation extends DataClass implements Insertable<Translation> {
       fromLang: data.fromLang.present ? data.fromLang.value : this.fromLang,
       toLang: data.toLang.present ? data.toLang.value : this.toLang,
       timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
-      isFavorite:
-          data.isFavorite.present ? data.isFavorite.value : this.isFavorite,
+      isFavorite: data.isFavorite.present
+          ? data.isFavorite.value
+          : this.isFavorite,
     );
   }
 
@@ -632,13 +626,12 @@ class $$TranslationsTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$TranslationsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$TranslationsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () =>
-                  $$TranslationsTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$TranslationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TranslationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TranslationsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
@@ -675,16 +668,18 @@ class $$TranslationsTableTableManager
                 timestamp: timestamp,
                 isFavorite: isFavorite,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TranslationsTable, Translation>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $TranslationsTable,
+                    Translation
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -717,4 +712,12 @@ class $AppDatabaseManager {
 
 mixin _$TranslationDaoMixin on DatabaseAccessor<AppDatabase> {
   $TranslationsTable get translations => attachedDatabase.translations;
+  TranslationDaoManager get managers => TranslationDaoManager(this);
+}
+
+class TranslationDaoManager {
+  final _$TranslationDaoMixin _db;
+  TranslationDaoManager(this._db);
+  $$TranslationsTableTableManager get translations =>
+      $$TranslationsTableTableManager(_db.attachedDatabase, _db.translations);
 }

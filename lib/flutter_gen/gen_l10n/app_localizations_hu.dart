@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -322,8 +323,7 @@ class AppLocalizationsHu extends AppLocalizations {
       locale: localeName,
       other:
           'A dokumentum $count oldalt tartalmaz. Melyeket importáljuk? Jelöld ki őket a sarokban lévő kattintással.',
-      one:
-          'A dokumentum 1 oldalt tartalmaz. Importáljuk? Jelöld ki a sarokban lévő kattintással.',
+      one: 'A dokumentum 1 oldalt tartalmaz. Importáljuk? Jelöld ki a sarokban lévő kattintással.',
     );
     return '$_temp0';
   }

@@ -1356,7 +1356,7 @@ class _ImagePlaceholderPageState extends State<ImagePlaceholderPage> {
   /// either in the cropper flow or the PDF page-picker flow. Markus,
   /// 2026-07-14 (PDF support), 2026-08 (Office/text via conversion).
   Future<void> _pickFromFiles() async {
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: [
         'jpg',
@@ -1369,7 +1369,7 @@ class _ImagePlaceholderPageState extends State<ImagePlaceholderPage> {
         if (_conversionService.isConfigured) ..._officeExtensions,
       ],
     );
-    final path = result?.files.single.path;
+    final path = picked?.path;
     if (path == null) return;
 
     final extension = path.split('.').last.toLowerCase();
@@ -2045,7 +2045,9 @@ class _ImagePlaceholderPageState extends State<ImagePlaceholderPage> {
                                     GestureDetector(
                                       onTap: () {
                                         if (_resultText.isNotEmpty) {
-                                          Share.share(_copyableText());
+                                          SharePlus.instance.share(
+                                            ShareParams(text: _copyableText()),
+                                          );
                                         }
                                       },
                                       child: Image.asset(

@@ -111,13 +111,18 @@ class TokenBalance {
 
   double _fractionalRemainder = 0.0;
 
-  /// Reads the local wallet. No network call.
+  /// Reads the local wallet. No network call. Never throws: this runs before
+  /// runApp, where a secure storage error would leave a blank screen.
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _fractionalRemainder = (prefs.getInt(_remainderKey) ?? 0) / 1000.0;
-    if (await _client.hasLocalWallet()) {
-      _apply(await _client.getLocalWallet());
-      if (state.value == WalletState.none) state.value = WalletState.ready;
+    try {
+      if (await _client.hasLocalWallet()) {
+        _apply(await _client.getLocalWallet());
+        if (state.value == WalletState.none) state.value = WalletState.ready;
+      }
+    } catch (e) {
+      _handleBackground(e);
     }
   }
 

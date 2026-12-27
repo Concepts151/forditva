@@ -1057,7 +1057,7 @@ class _TutorPageState extends State<TutorPage> {
         Expanded(
           child: ListView.separated(
             itemCount: sentences.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (_, i) {
               final selected = sel.isSelected(i);
               final tappable = sel.canTap(i);

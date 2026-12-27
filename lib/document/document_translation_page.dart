@@ -1133,7 +1133,9 @@ class _DocumentPlaceholderPageState extends State<DocumentPlaceholderPage> {
                 GestureDetector(
                   onTap: () {
                     if (_translatedText.isNotEmpty) {
-                      Share.share(_translatedText);
+                      SharePlus.instance.share(
+                        ShareParams(text: _translatedText),
+                      );
                     }
                   },
                   child: Image.asset(

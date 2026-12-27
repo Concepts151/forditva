@@ -50,7 +50,7 @@ class ForditvaTokenClient {
   ForditvaTokenClient({required this.baseUrl, http.Client? httpClient,
       FlutterSecureStorage? secureStorage})
       : _http = httpClient ?? http.Client(),
-        _storage = secureStorage ?? const FlutterSecureStorage() {
+        _storage = secureStorage ?? walletStorage {
     if (!baseUrl.startsWith('https://')) {
       throw ArgumentError('Forditva token server requires HTTPS');
     }
@@ -59,6 +59,13 @@ class ForditvaTokenClient {
   final String baseUrl;
   final http.Client _http;
   final FlutterSecureStorage _storage;
+
+  // WHY: 10.x erases everything on a read or migration error by default
+  // (9.x did not). That would delete the wallet, so errors must surface
+  // instead, and the 9.x -> 10.x migration keeps a backup copy.
+  static const FlutterSecureStorage walletStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false, migrateWithBackup: true),
+  );
   static const Duration syncInterval = Duration(hours: 8);
   static const String _prefix = 'forditva_v3_';
   Future<void> _queue = Future<void>.value();
