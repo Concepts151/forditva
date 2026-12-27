@@ -40,7 +40,9 @@ android {
     }
 
     namespace = "com.example.forditva"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler 13 compiles against 37 (Flutter's default is 36). Only
+    // targetSdk changes how the app behaves, and that stays on Flutter's value.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -58,6 +60,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // AGP 9.3.1's lint crashes (NoSuchMethodError in JavaDocParser) while
+    // analysing plugins for release; skip the release lint pass.
+    lint {
+        checkReleaseBuilds = false
     }
 
     buildTypes {
