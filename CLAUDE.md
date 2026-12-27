@@ -16,10 +16,13 @@ instead of the build, signing and status notes below.
   before uploading. Release notes: 500 characters at most per language.
 - `android-apk.yml` (every push to main): APK with the old debug key. Sideloaded
   release APKs fail every AI call (App Check), so testers install from Play.
-- `ios-testflight.yml` (manual): builds and uploads to TestFlight.
-- From April 2027 Apple requires builds with Xcode 27 (iOS 27 SDK). Forditva
-  needs UIScene and a newer Flutter first. Plan for both apps:
-  `~/Developer/Halos/halos_app/docs/plans/2026-12-23-xcode-27.md`.
+- `ios-testflight.yml` (manual, Xcode 27): only builds and starts the app on a
+  simulator. For TestFlight switch the `upload` option on.
+- Flutter 3.50.4, UIScene and Xcode 27 (required by Apple from April 2027):
+  `docs/issues/2026-12-27-flutter-3.50-xcode-27.md`, with the Play dates for
+  2027. Next deadline: April, tablets and foldables.
+- Keep `flutter_secure_storage` on 10.x (credits wallet) and `google_fonts` on
+  6.3.3 (Roboto Condensed).
 
 ## Status (2026-12-07, v1.0.5+91)
 
