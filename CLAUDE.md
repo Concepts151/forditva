@@ -16,8 +16,11 @@ instead of the build, signing and status notes below.
   before uploading. Release notes: 500 characters at most per language.
 - `android-apk.yml` (every push to main): APK with the old debug key. Sideloaded
   release APKs fail every AI call (App Check), so testers install from Play.
-- `ios-testflight.yml` (manual, Xcode 27): only builds and starts the app on a
-  simulator. For TestFlight switch the `upload` option on.
+- `ios-testflight.yml` (manual, Xcode 27), `mode`: `check` (default) starts the
+  app on a simulator, `sign` builds a signed IPA without sending it, `upload`
+  sends it to App Store Connect. One distribution certificate for every build
+  (expires 2027-12-29, backup in `.deploy/apple/distribution/`); the workflow
+  never creates or revokes certificates.
 - Flutter 3.50.4, UIScene and Xcode 27 (required by Apple from April 2027):
   `docs/issues/2026-12-27-flutter-3.50-xcode-27.md`, with the Play dates for
   2027. Next deadline: April, tablets and foldables.

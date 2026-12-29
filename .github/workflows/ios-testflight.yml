@@ -1,15 +1,24 @@
 name: iOS TestFlight
 
-# Manual only. Without "upload" the run never touches the Apple account: it
-# builds unsigned and starts the app on an iOS 27 simulator. With "upload" it
-# creates a certificate, signs and sends the build to TestFlight.
+# Manual only.
+#   check:  builds unsigned and starts the app on an iOS 27 simulator. Never
+#           touches the Apple account.
+#   sign:   builds and signs the IPA, sends nothing.
+#   upload: signs and sends the build to App Store Connect. The same build
+#           serves TestFlight and the App Store; releasing it is a separate
+#           step there.
+#
+# Signing reuses one distribution certificate (secrets IOS_DISTRIBUTION_P12 and
+# IOS_DISTRIBUTION_P12_PASSWORD, backup in .deploy/apple/distribution). The
+# workflow never creates or revokes certificates.
 on:
   workflow_dispatch:
     inputs:
-      upload:
-        description: 'Sign and upload to TestFlight (off: only build and start it on a simulator)'
-        type: boolean
-        default: false
+      mode:
+        description: 'check: simulator only. sign: signed IPA, not sent. upload: send to App Store Connect'
+        type: choice
+        options: [check, sign, upload]
+        default: check
 
 concurrency:
   group: ios-testflight-${{ github.ref }}
@@ -48,23 +57,28 @@ jobs:
           cache-key: flutter-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock') }}
 
       - name: Validate required secrets
-        if: inputs.upload
+        if: inputs.mode != 'check'
         shell: bash
+        env:
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
         run: |
           set -euo pipefail
-          for v in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_PRIVATE_KEY APPLE_TEAM_ID IOS_BUNDLE_ID; do
+          for v in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_PRIVATE_KEY APPLE_TEAM_ID IOS_BUNDLE_ID IOS_DISTRIBUTION_P12 IOS_DISTRIBUTION_P12_PASSWORD; do
             if [ -z "${!v:-}" ]; then
               echo "ERROR: Missing required secret: $v"
               exit 1
             fi
           done
 
-      - name: Provision signing certificate and profile
-        if: inputs.upload
+      - name: Set up signing certificate and profile
+        if: inputs.mode != 'check'
         shell: python3 {0}
         env:
           RUNNER_TEMP: ${{ runner.temp }}
           GITHUB_ENV: ${{ github.env }}
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
         run: |
           import json, base64, time, subprocess, sys, os, shutil
           from urllib.request import urlopen, Request
@@ -79,12 +93,8 @@ jobs:
           GITHUB_ENV = os.environ.get("GITHUB_ENV", "/dev/null")
 
           KEY_PATH   = f"{TMP}/asc_api.p8"
-          DIST_KEY   = f"{TMP}/dist.key"
-          DIST_CSR   = f"{TMP}/dist.csr"
-          DIST_CER   = f"{TMP}/dist.cer"
-          DIST_PEM   = f"{TMP}/dist.pem"
           DIST_P12   = f"{TMP}/dist.p12"
-          P12_PASS   = "ci_forditva_signing"
+          P12_PASS   = os.environ["IOS_DISTRIBUTION_P12_PASSWORD"]
           PROF_PATH  = f"{TMP}/dist.mobileprovision"
           KC_PATH    = f"{TMP}/signing.keychain-db"
           KC_PASS    = "ci_kc_pass_forditva"
@@ -151,60 +161,32 @@ jobs:
           shutil.copy(KEY_PATH, f"{asc_keys}/AuthKey_{KEY_ID}.p8")
           print(f"API key written: {KEY_PATH}")
 
-          DIST_CSR_PEM = f"{TMP}/dist_pem.csr"
-          run("openssl","genrsa","-out",DIST_KEY,"2048")
-          run("openssl","req","-new","-key",DIST_KEY,"-out",DIST_CSR_PEM,
-              "-subj",f"/CN=iPhone Distribution/O={TEAM_ID}/C=US")
-          run("openssl","req","-in",DIST_CSR_PEM,"-outform","DER","-out",DIST_CSR)
-          with open(DIST_CSR,"rb") as f:
-              csr_b64 = base64.b64encode(f.read()).decode()
-          print("CSR generated.")
-
-          print("Creating iOS Distribution certificate via ASC API...")
-          cert_id = cert_content = None
-          try:
-              resp = api("POST", "/v1/certificates", {"data":{"type":"certificates","attributes":{
-                  "certificateType":"IOS_DISTRIBUTION","csrContent":csr_b64}}})
-              cert_id      = resp["data"]["id"]
-              cert_content = resp["data"]["attributes"]["certificateContent"]
-              print(f"Certificate created: {cert_id}")
-          except HTTPError as e:
-              if e.code in (409, 422):
-                  print("  Certificate conflict - revoking ALL existing iOS Distribution certs...")
-                  existing = api("GET", "/v1/certificates?filter%5BcertificateType%5D=IOS_DISTRIBUTION&limit=200")
-                  certs_to_revoke = existing.get("data", [])
-                  if not certs_to_revoke:
-                      sys.exit("No certificates to revoke and cannot create a new one.")
-                  for cert in certs_to_revoke:
-                      old_id = cert["id"]
-                      api("DELETE", f"/v1/certificates/{old_id}")
-                      print(f"  Revoked {old_id}.")
-                  print(f"  Revoked {len(certs_to_revoke)} cert(s). Waiting 5s...")
-                  time.sleep(5)
-                  resp = api("POST", "/v1/certificates", {"data":{"type":"certificates","attributes":{
-                      "certificateType":"IOS_DISTRIBUTION","csrContent":csr_b64}}})
-                  cert_id      = resp["data"]["id"]
-                  cert_content = resp["data"]["attributes"]["certificateContent"]
-                  print(f"Certificate created: {cert_id}")
-              elif e.code == 403:
-                  print("PERMISSION ERROR: API key lacks access to create certificates.")
-                  print("In App Store Connect -> Users & Access -> Integrations -> API Keys,")
-                  print(f"give key {KEY_ID} the Admin or Developer role.")
-                  sys.exit(1)
-              else:
-                  sys.exit(f"Certificate creation failed: HTTP {e.code}")
-
-          with open(DIST_CER,"wb") as f: f.write(base64.b64decode(cert_content))
-          run("openssl","x509","-inform","DER","-in",DIST_CER,"-out",DIST_PEM)
-          run("openssl","pkcs12","-export","-inkey",DIST_KEY,"-in",DIST_PEM,
-              "-out",DIST_P12,"-passout",f"pass:{P12_PASS}")
+          with open(DIST_P12,"wb") as f:
+              f.write(base64.b64decode(os.environ["IOS_DISTRIBUTION_P12"]))
 
           run("security","create-keychain","-p",KC_PASS,KC_PATH)
           run("security","set-keychain-settings","-lut","21600",KC_PATH)
           run("security","unlock-keychain","-p",KC_PASS,KC_PATH)
           run("security","import",DIST_P12,"-P",P12_PASS,"-A","-t","cert","-f","pkcs12","-k",KC_PATH)
           run("security","list-keychain","-d","user","-s",KC_PATH)
+          run("security","set-key-partition-list","-S","apple-tool:,apple:,codesign:","-s","-k",KC_PASS,KC_PATH)
           print("Certificate imported into keychain.")
+
+          # Find the same certificate in the Apple account. Never create or
+          # revoke one here: other apps of the team may sign with them.
+          pem = run("security","find-certificate","-c","iPhone Distribution","-p",KC_PATH).stdout
+          serial = run("openssl","x509","-noout","-serial", input=pem).stdout.decode().strip().split("=")[-1].lstrip("0").upper()
+          certs = api("GET", "/v1/certificates?limit=200")["data"]
+          match = [c for c in certs if c["attributes"]["serialNumber"].lstrip("0").upper() == serial]
+          if not match:
+              sys.exit("The stored distribution certificate is no longer in the Apple account "
+                       "(revoked or expired). Create a new one by hand and update the secrets "
+                       "IOS_DISTRIBUTION_P12 and IOS_DISTRIBUTION_P12_PASSWORD.")
+          cert_id = match[0]["id"]
+          expires = match[0]["attributes"]["expirationDate"][:10]
+          print(f"Certificate {cert_id}, expires {expires}")
+          if time.mktime(time.strptime(expires, "%Y-%m-%d")) - time.time() < 30*86400:
+              print(f"::warning::The distribution certificate expires on {expires}. Renew it.")
 
           print(f"Looking up bundle ID: {BUNDLE_ID}")
           b_resp = api("GET", f"/v1/bundleIds?filter%5Bidentifier%5D={BUNDLE_ID}&filter%5Bplatform%5D=IOS")
@@ -213,26 +195,22 @@ jobs:
           bundle_rid = b_resp["data"][0]["id"]
           print(f"Bundle resource ID: {bundle_rid}")
 
-          print("Creating App Store provisioning profile...")
-          import datetime, uuid
-          prof_name = f"Forditva CI {datetime.datetime.utcnow().strftime('%Y%m%d%H%M%S')}_{uuid.uuid4().hex[:6]}"
-          try:
-              p_resp = api("POST", "/v1/profiles", {"data":{"type":"profiles","attributes":{
+          # One profile per certificate, reused for every build.
+          prof_name = f"Forditva App Store {cert_id}"
+          found = api("GET", f"/v1/profiles?filter%5Bname%5D={prof_name.replace(' ', '%20')}")["data"]
+          found = [p for p in found if p["attributes"]["name"] == prof_name
+                   and p["attributes"]["profileState"] == "ACTIVE"]
+          if found:
+              prof_data = found[0]
+              print("Reusing the existing App Store profile.")
+          else:
+              print("Creating the App Store profile...")
+              prof_data = api("POST", "/v1/profiles", {"data":{"type":"profiles","attributes":{
                   "name": prof_name, "profileType":"IOS_APP_STORE"},
                   "relationships":{
                       "bundleId":{"data":{"type":"bundleIds","id":bundle_rid}},
                       "certificates":{"data":[{"type":"certificates","id":cert_id}]}
-                  }}})
-              prof_data = p_resp["data"]
-          except HTTPError as e:
-              if e.code in (409, 422):
-                  print("  Profile conflict - listing recent App Store profiles...")
-                  p_list = api("GET", "/v1/profiles?filter%5BprofileType%5D=IOS_APP_STORE&sort=-id&limit=10")
-                  if not p_list.get("data"):
-                      sys.exit("Could not create or find a provisioning profile.")
-                  prof_data = p_list["data"][0]
-              else:
-                  sys.exit(f"Profile creation failed: HTTP {e.code}")
+                  }}})["data"]
 
           prof_content = prof_data["attributes"]["profileContent"]
           with open(PROF_PATH,"wb") as f: f.write(base64.b64decode(prof_content))
@@ -286,7 +264,7 @@ jobs:
         run: pod install --repo-update
 
       - name: Write ExportOptions.plist and configure signing
-        if: inputs.upload
+        if: inputs.mode != 'check'
         shell: bash
         run: |
           set -euo pipefail
@@ -325,14 +303,14 @@ jobs:
           XCEOF
 
       - name: Build iOS IPA
-        if: inputs.upload
+        if: inputs.mode != 'check'
         shell: bash
         run: |
           set -euo pipefail
           flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
 
       - name: Build without signing
-        if: ${{ !inputs.upload }}
+        if: inputs.mode == 'check'
         run: flutter build ios --release --no-codesign
 
       - name: Check the iOS SDK of the built app
@@ -347,8 +325,21 @@ jobs:
             *) echo "ERROR: App Store Connect needs the iOS 27 SDK."; exit 1 ;;
           esac
 
-      - name: Upload IPA to TestFlight
-        if: inputs.upload
+      - name: Check the signature
+        if: inputs.mode != 'check'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ipa"
+          unzip -q "$(find build/ios/ipa -name '*.ipa' | head -n 1)" -d "$RUNNER_TEMP/ipa"
+          APP=$(find "$RUNNER_TEMP/ipa/Payload" -maxdepth 1 -name '*.app')
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|Authority'
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p -
+          echo "Version $(plutil -extract CFBundleShortVersionString raw "$APP/Info.plist") ($(plutil -extract CFBundleVersion raw "$APP/Info.plist"))"
+
+      - name: Upload IPA to App Store Connect
+        if: inputs.mode == 'upload'
         shell: bash
         run: |
           set -euo pipefail
@@ -376,7 +367,7 @@ jobs:
       # An app without UIScene builds fine with the iOS 27 SDK but does not
       # start, so the build alone proves nothing.
       - name: Start the app on an iOS 27 simulator
-        if: ${{ !inputs.upload }}
+        if: inputs.mode == 'check'
         shell: bash
         run: |
           set -euo pipefail
@@ -407,7 +398,7 @@ jobs:
           xcrun simctl io "$UDID" screenshot ios27-start.png
 
       - name: Upload screenshot
-        if: ${{ !cancelled() && !inputs.upload }}
+        if: ${{ !cancelled() && inputs.mode == 'check' }}
         uses: actions/upload-artifact@v4
         with:
           name: ios27-start
@@ -415,7 +406,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload artifacts
-        if: ${{ !cancelled() && inputs.upload }}
+        if: ${{ !cancelled() && inputs.mode != 'check' }}
         uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
