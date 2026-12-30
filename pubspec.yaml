@@ -2,7 +2,7 @@ name: forditva
 description: "A new Flutter project."
 publish_to: "none"
 
-version: 1.0.5+91
+version: 1.0.6+92
 
 environment:
   sdk: ^3.14.0
